@@ -25,9 +25,6 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Configure Firebase for CI
         env:
           FIREBASE_CONFIG_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
