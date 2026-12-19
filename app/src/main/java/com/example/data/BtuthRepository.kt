@@ -29,7 +29,10 @@ import java.util.Date
 import java.util.Locale
 
 class BtuthRepository(context: Context) {
-    private val app = FirebaseApp.initializeApp(context.applicationContext)
+    private val app: FirebaseApp? = runCatching {
+        FirebaseApp.getApps(context.applicationContext).firstOrNull()
+            ?: FirebaseApp.initializeApp(context.applicationContext)
+    }.getOrNull()
     val isConfigured: Boolean = app != null
 
     private val auth: FirebaseAuth? = app?.let { FirebaseAuth.getInstance(it) }
