@@ -153,7 +153,7 @@ fun IntroScreen(modifier: Modifier = Modifier, onContinue: () -> Unit) {
                 contentAlignment = Alignment.Center,
             ) {
                 androidx.compose.foundation.Image(
-                    painter = painterResource(R.drawable.ic_launcher_foreground),
+                    painter = painterResource(R.drawable.img_btuth_icon_fg_1797684565475),
                     contentDescription = null,
                     modifier = Modifier
                         .size(92.dp)
