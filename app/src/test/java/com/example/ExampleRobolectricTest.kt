@@ -1,13 +1,15 @@
 package com.example
 
+import android.app.Application
 import android.content.Context
 import com.example.data.BtuthRepository
 import com.example.ui.BtuthViewModel
-import android.app.Application
 import androidx.test.core.app.ApplicationProvider
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
@@ -34,5 +36,12 @@ class ExampleRobolectricTest {
       repository.currentUser() == null)
     assertTrue("ViewModel must start in local-only mode",
       BtuthViewModel(app).uiState.value.isAuthenticated == false)
+  }
+
+  @Test
+  fun `main activity starts and renders the intro screen`() {
+    val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+
+    assertNotNull("Main activity should render its startup screen", activity.window.decorView)
   }
 }

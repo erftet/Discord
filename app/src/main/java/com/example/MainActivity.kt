@@ -1,12 +1,6 @@
 package com.example
 
 import android.os.Bundle
-import android.os.Build
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
-import android.media.ToneGenerator
-import android.media.AudioManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -73,9 +67,8 @@ class MainActivity : ComponentActivity() {
 
             BtuthConnectTheme(darkTheme = uiState.isDarkTheme) {
                 if (showIntro) {
-                    IntroScreen()
+                    IntroScreen(onContinue = { showIntro = false })
                     LaunchedEffect(Unit) {
-                        playIntroFeedback()
                         delay(3000)
                         showIntro = false
                     }
@@ -95,34 +88,6 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-        }
-    }
-
-    private fun playIntroFeedback() {
-        val vibrator = if (Build.VERSION.SDK_INT >= 31) {
-            val manager = getSystemService(VibratorManager::class.java)
-            manager?.defaultVibrator
-        } else {
-            @Suppress("DEPRECATION")
-            getSystemService(VIBRATOR_SERVICE) as? Vibrator
-        }
-        if (Build.VERSION.SDK_INT >= 26) {
-            vibrator?.vibrate(
-                VibrationEffect.createWaveform(
-                    longArrayOf(0, 90, 70, 180),
-                    intArrayOf(0, 90, 0, 170),
-                    -1,
-                ),
-            )
-        } else {
-            @Suppress("DEPRECATION")
-            vibrator?.vibrate(longArrayOf(0, 90, 70, 180), -1)
-        }
-        try {
-            val tone = ToneGenerator(AudioManager.STREAM_MUSIC, 55)
-            tone.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 240)
-            android.os.Handler(mainLooper).postDelayed({ tone.release() }, 320)
-        } catch (_: RuntimeException) {
         }
     }
 }
