@@ -1,0 +1,6 @@
+{
+  "name": "BTUTH Connect",
+  "description": "تطبيق مراسلة ومكالمات صوتية ومرئية ومشاركة شاشة بتصميم زجاجي ناعم وواجهة عربية متكاملة",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
