@@ -1,62 +1,172 @@
 package com.example.ui
 
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.BtuthPreferences
-import com.example.data.BtuthSeedData
-import com.example.model.ActiveCallSession
-import com.example.model.AvatarTone
-import com.example.model.BtuthContact
+import com.example.data.AppUpdate
+import com.example.data.AppUpdateManager
+import com.example.data.LocalAccount
+import com.example.data.LocalAccountStore
+import com.example.data.BtuthRepository
 import com.example.model.BtuthUiState
-import com.example.model.CallFilter
-import com.example.model.CallRecord
-import com.example.model.CallType
-import com.example.model.ChatMessage
 import com.example.model.ChatThread
 import com.example.model.FriendRequest
 import com.example.model.MainTab
-import com.example.model.MessageKind
-import com.example.model.ScreenShareQuality
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
+import com.google.firebase.firestore.ListenerRegistration
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import java.util.UUID
+import kotlinx.coroutines.withContext
 
 class BtuthViewModel(application: Application) : AndroidViewModel(application) {
+    private val repository = BtuthRepository(application)
     private val preferences = BtuthPreferences(application)
+    private val localAccounts = LocalAccountStore(application)
+    private val updateManager = AppUpdateManager(application)
+    private var pendingUpdate: AppUpdate? = null
+    private var friendsListener: ListenerRegistration? = null
+    private var requestsListener: ListenerRegistration? = null
+    private var conversationsListener: ListenerRegistration? = null
+    private var messagesListener: ListenerRegistration? = null
+    private var messageSubscriptionGeneration = 0
 
     private val _uiState = MutableStateFlow(
         BtuthUiState(
-            selectedTab = MainTab.CHATS,
             isDarkTheme = preferences.isDarkTheme(),
-            contacts = BtuthSeedData.contacts(),
-            threads = BtuthSeedData.threads(),
-            calls = BtuthSeedData.calls(),
-            friendRequests = BtuthSeedData.friendRequests(),
-            defaultQuality = preferences.getScreenShareQuality(),
-            notificationsEnabled = preferences.isNotificationsEnabled(),
         ),
     )
     val uiState: StateFlow<BtuthUiState> = _uiState.asStateFlow()
 
-    private var callTimerJob: Job? = null
-    private var voicePlaybackJob: Job? = null
+    init {
+        localAccounts.currentAccount()?.let { setLocalAccount(it, showLocalModeNotice = false) }
+        if (com.example.BuildConfig.BTUTH_UPDATE_JSON_URL.isNotBlank()) {
+            checkForUpdateOnStart()
+        }
+    }
 
-    fun selectTab(tab: MainTab) {
+    private fun checkForUpdateOnStart() {
+        viewModelScope.launch {
+            try {
+                val update = withContext(Dispatchers.IO) { updateManager.check() }
+                pendingUpdate = update
+                _uiState.update {
+                    it.copy(
+                        updateAvailable = update != null,
+                        updateVersionName = update?.versionName.orEmpty(),
+                        updateMessage = if (update == null) null else "يتوفر تحديث جديد.",
+                    )
+                }
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    fun signIn(email: String, password: String) {
+        runLocalAuth { localAccounts.signIn(email, password) }
+    }
+
+    fun createAccount(email: String, password: String, displayName: String, username: String) {
+        runLocalAuth { localAccounts.createAccount(email, password, displayName, username) }
+    }
+
+    fun signOut() {
+        try {
+            localAccounts.signOut()
+            clearDataListeners()
+            _uiState.update {
+                it.copy(
+                    isAuthenticated = false,
+                    profileName = "",
+                    profileEmail = "",
+                    profileHandle = "",
+                    profilePhotoUrl = "",
+                    contacts = emptyList(),
+                    threads = emptyList(),
+                    friendRequests = emptyList(),
+                    activeChatId = null,
+                    authError = null,
+                    snackbarMessage = null,
+                )
+            }
+        } catch (error: Exception) {
+            showError(error)
+        }
+    }
+
+    private fun runLocalAuth(action: () -> LocalAccount) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(authBusy = true, authError = null) }
+            try {
+                val account = withContext(Dispatchers.IO) { action() }
+                setLocalAccount(account, showLocalModeNotice = true)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                val message = error.localizedMessage
+                    ?: "تعذر إكمال العملية على هذا الجهاز."
+                _uiState.update { state ->
+                    if (state.isAuthenticated) {
+                        state.copy(authError = null, snackbarMessage = message)
+                    } else {
+                        state.copy(authError = message)
+                    }
+                }
+            } finally {
+                _uiState.update { it.copy(authBusy = false) }
+            }
+        }
+    }
+
+    private fun setLocalAccount(account: LocalAccount, showLocalModeNotice: Boolean) {
+        clearDataListeners()
         _uiState.update { state ->
             state.copy(
-                selectedTab = tab,
-                activeChatId = if (tab != MainTab.CHATS) state.activeChatId else state.activeChatId,
+                isAuthenticated = true,
+                profileName = account.displayName,
+                profileEmail = account.email,
+                profileHandle = "@${account.username}",
+                profilePhotoUrl = "",
+                contacts = emptyList(),
+                threads = emptyList(),
+                friendRequests = emptyList(),
+                activeChatId = null,
+                authBusy = false,
+                authError = null,
+                snackbarMessage = if (showLocalModeNotice) {
+                    "تم الدخول. الحساب محلي على هذا الهاتف؛ المراسلة والأصدقاء عبر الإنترنت غير مفعّلين."
+                } else {
+                    null
+                },
             )
         }
+    }
+
+    private fun clearDataListeners() {
+        friendsListener?.remove()
+        requestsListener?.remove()
+        conversationsListener?.remove()
+        messagesListener?.remove()
+        friendsListener = null
+        requestsListener = null
+        conversationsListener = null
+        messagesListener = null
+        messageSubscriptionGeneration += 1
+    }
+
+    private fun showError(error: Exception) {
+        _uiState.update {
+            it.copy(snackbarMessage = error.localizedMessage ?: "تعذر إكمال العملية.")
+        }
+    }
+
+    fun selectTab(tab: MainTab) {
+        _uiState.update { it.copy(selectedTab = tab) }
     }
 
     fun toggleTheme() {
@@ -65,282 +175,241 @@ class BtuthViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(isDarkTheme = next) }
     }
 
-    fun setDarkTheme(enabled: Boolean) {
-        preferences.setDarkTheme(enabled)
-        _uiState.update { it.copy(isDarkTheme = enabled) }
-    }
-
     fun updateSearchQuery(query: String) {
         _uiState.update { it.copy(searchQuery = query) }
-    }
-
-    fun openChat(contactId: String) {
-        _uiState.update { state ->
-            val exists = state.threads.any { it.contactId == contactId }
-            val updatedThreads = if (exists) {
-                state.threads.map { thread ->
-                    if (thread.contactId == contactId) thread.copy(unreadCount = 0) else thread
-                }
-            } else {
-                listOf(
-                    ChatThread(
-                        contactId = contactId,
-                        messages = emptyList(),
-                        unreadCount = 0,
-                        lastTimestampOverride = currentClockTime(),
-                    ),
-                ) + state.threads
-            }
-            state.copy(
-                selectedTab = MainTab.CHATS,
-                activeChatId = contactId,
-                threads = updatedThreads,
-                showNewChatSheet = false,
-            )
-        }
-    }
-
-    fun closeActiveChat() {
-        stopVoicePlayback()
-        _uiState.update { it.copy(activeChatId = null, showAttachSheet = false) }
-    }
-
-    fun sendMessage(rawText: String, kind: MessageKind = MessageKind.TEXT, voiceSeconds: Int = 0) {
-        val text = rawText.trim()
-        val contactId = _uiState.value.activeChatId ?: return
-        if (text.isEmpty()) return
-
-        val now = currentClockTime()
-        val newMsg = ChatMessage(
-            id = UUID.randomUUID().toString(),
-            text = text,
-            timestamp = now,
-            isOutgoing = true,
-            isRead = true,
-            kind = kind,
-            voiceDurationSeconds = voiceSeconds,
-        )
-
-        _uiState.update { state ->
-            val updatedThreads = state.threads.map { thread ->
-                if (thread.contactId == contactId) {
-                    thread.copy(
-                        messages = thread.messages + newMsg,
-                        unreadCount = 0,
-                        lastTimestampOverride = now,
-                    )
-                } else {
-                    thread
-                }
-            }.sortedByDescending { it.contactId == contactId }
-
-            state.copy(
-                threads = updatedThreads,
-                showAttachSheet = false,
-            )
-        }
-    }
-
-    fun toggleVoicePlayback(message: ChatMessage) {
-        val current = _uiState.value.playingVoiceMessageId
-        if (current == message.id) {
-            stopVoicePlayback()
-            return
-        }
-        stopVoicePlayback()
-        _uiState.update { it.copy(playingVoiceMessageId = message.id) }
-        voicePlaybackJob = viewModelScope.launch {
-            delay(3500L)
-            _uiState.update { it.copy(playingVoiceMessageId = null) }
-        }
-    }
-
-    private fun stopVoicePlayback() {
-        voicePlaybackJob?.cancel()
-        voicePlaybackJob = null
-        _uiState.update { it.copy(playingVoiceMessageId = null) }
-    }
-
-    fun startCall(
-        contactId: String? = null,
-        isVideo: Boolean,
-        isScreenSharing: Boolean = false,
-    ) {
-        val state = _uiState.value
-        val targetContact = if (contactId != null) {
-            state.contacts.find { it.id == contactId }
-        } else {
-            state.contacts.firstOrNull { it.isOnline } ?: state.contacts.firstOrNull()
-        } ?: return
-
-        callTimerJob?.cancel()
-        val session = ActiveCallSession(
-            contactId = targetContact.id,
-            contactName = targetContact.name,
-            initials = targetContact.initials,
-            tone = targetContact.tone,
-            isVideo = isVideo,
-            isScreenSharing = isScreenSharing,
-            isCameraOn = isVideo,
-            elapsedSeconds = 0,
-        )
-
-        _uiState.update {
-            it.copy(
-                activeCall = session,
-                showAttachSheet = false,
-            )
-        }
-
-        callTimerJob = viewModelScope.launch {
-            while (true) {
-                delay(1000L)
-                _uiState.update { current ->
-                    val call = current.activeCall ?: return@update current
-                    current.copy(activeCall = call.copy(elapsedSeconds = call.elapsedSeconds + 1))
-                }
-            }
-        }
-    }
-
-    fun toggleCallMute() {
-        _uiState.update { state ->
-            state.activeCall?.let { call ->
-                state.copy(activeCall = call.copy(isMuted = !call.isMuted))
-            } ?: state
-        }
-    }
-
-    fun toggleCallSpeaker() {
-        _uiState.update { state ->
-            state.activeCall?.let { call ->
-                state.copy(activeCall = call.copy(isSpeakerOn = !call.isSpeakerOn))
-            } ?: state
-        }
-    }
-
-    fun toggleCallCamera() {
-        _uiState.update { state ->
-            state.activeCall?.let { call ->
-                state.copy(activeCall = call.copy(isCameraOn = !call.isCameraOn))
-            } ?: state
-        }
-    }
-
-    fun toggleCallScreenShare() {
-        _uiState.update { state ->
-            state.activeCall?.let { call ->
-                state.copy(activeCall = call.copy(isScreenSharing = !call.isScreenSharing))
-            } ?: state
-        }
-    }
-
-    fun endCall() {
-        callTimerJob?.cancel()
-        callTimerJob = null
-
-        _uiState.update { state ->
-            val call = state.activeCall ?: return@update state
-            val durationText = formatDuration(call.elapsedSeconds.coerceAtLeast(1))
-            val type = when {
-                call.isScreenSharing -> CallType.SCREEN_SHARE
-                call.isVideo -> CallType.VIDEO
-                else -> CallType.AUDIO
-            }
-            val typeLabel = when (type) {
-                CallType.VIDEO -> "مكالمة فيديو"
-                CallType.AUDIO -> "مكالمة صوتية"
-                CallType.SCREEN_SHARE -> "مشاركة شاشة"
-                CallType.MISSED -> "مكالمة فائتة"
-            }
-            val record = CallRecord(
-                id = UUID.randomUUID().toString(),
-                contactId = call.contactId,
-                contactName = call.contactName,
-                initials = call.initials,
-                tone = call.tone,
-                type = type,
-                metaText = "$typeLabel • $durationText",
-            )
-            state.copy(
-                activeCall = null,
-                calls = listOf(record) + state.calls,
-            )
-        }
-    }
-
-    fun selectCallFilter(filter: CallFilter) {
-        _uiState.update { it.copy(callFilter = filter) }
-    }
-
-    fun acceptFriendRequest(request: FriendRequest) {
-        _uiState.update { state ->
-            val newContact = BtuthContact(
-                id = request.id,
-                name = request.name,
-                shortName = request.shortName,
-                initials = request.initials,
-                handle = request.handle,
-                isOnline = true,
-                tone = AvatarTone.PRIMARY,
-            )
-            state.copy(
-                friendRequests = state.friendRequests.filterNot { it.id == request.id },
-                contacts = state.contacts + newContact,
-                snackbarMessage = "تم قبول طلب صداقة ${request.name}",
-            )
-        }
-    }
-
-    fun rejectFriendRequest(request: FriendRequest) {
-        _uiState.update { state ->
-            state.copy(
-                friendRequests = state.friendRequests.filterNot { it.id == request.id },
-                snackbarMessage = "تم رفض طلب صداقة ${request.name}",
-            )
-        }
-    }
-
-    fun setScreenShareQuality(quality: ScreenShareQuality) {
-        preferences.setScreenShareQuality(quality)
-        _uiState.update {
-            it.copy(
-                defaultQuality = quality,
-                showQualitySheet = false,
-            )
-        }
-    }
-
-    fun toggleNotifications() {
-        val next = !_uiState.value.notificationsEnabled
-        preferences.setNotificationsEnabled(next)
-        _uiState.update { it.copy(notificationsEnabled = next) }
     }
 
     fun setShowNewChatSheet(show: Boolean) {
         _uiState.update { it.copy(showNewChatSheet = show) }
     }
 
-    fun setShowAttachSheet(show: Boolean) {
-        _uiState.update { it.copy(showAttachSheet = show) }
+    fun setShowAddFriendDialog(show: Boolean) {
+        _uiState.update { it.copy(showAddFriendDialog = show) }
     }
 
-    fun setShowQualitySheet(show: Boolean) {
-        _uiState.update { it.copy(showQualitySheet = show) }
+    fun openChat(contactId: String) {
+        val uid = repository.currentUser()?.uid ?: run {
+            showLocalFeatureUnavailable()
+            return
+        }
+        if (_uiState.value.contacts.none { it.id == contactId }) return
+        val generation = ++messageSubscriptionGeneration
+        messagesListener?.remove()
+        messagesListener = null
+        _uiState.update { state ->
+            val thread = state.threads.find { it.contactId == contactId }
+                ?: ChatThread(contactId = contactId, messages = emptyList())
+            state.copy(
+                selectedTab = MainTab.CHATS,
+                activeChatId = contactId,
+                threads = state.threads.filterNot { it.contactId == contactId } + thread,
+                showNewChatSheet = false,
+            )
+        }
+
+        viewModelScope.launch {
+            try {
+                repository.ensureConversation(uid, contactId)
+                if (generation == messageSubscriptionGeneration &&
+                    _uiState.value.activeChatId == contactId
+                ) {
+                    messagesListener = repository.observeMessages(uid, contactId) { messages, error ->
+                        if (error != null) {
+                            showError(error)
+                        } else {
+                            _uiState.update { state ->
+                                val thread = state.threads.find { it.contactId == contactId }
+                                    ?: ChatThread(contactId = contactId, messages = emptyList())
+                                state.copy(
+                                    threads = state.threads.filterNot { it.contactId == contactId } +
+                                        thread.copy(messages = messages.orEmpty()),
+                                )
+                            }
+                        }
+                    }
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                showError(error)
+            }
+        }
+    }
+
+    fun closeActiveChat() {
+        messageSubscriptionGeneration += 1
+        messagesListener?.remove()
+        messagesListener = null
+        _uiState.update { it.copy(activeChatId = null) }
+    }
+
+    fun sendMessage(rawText: String) {
+        val text = rawText.trim()
+        if (text.isEmpty()) return
+        if (text.length > 4000) {
+            _uiState.update { it.copy(snackbarMessage = "الرسالة أطول من الحد المسموح (4000 حرف).") }
+            return
+        }
+        val uid = repository.currentUser()?.uid ?: run {
+            showLocalFeatureUnavailable()
+            return
+        }
+        val contactId = _uiState.value.activeChatId ?: return
+        viewModelScope.launch {
+            try {
+                repository.sendMessage(uid, contactId, text)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                showError(error)
+            }
+        }
+    }
+
+    fun sendFriendRequest(username: String) {
+        val uid = repository.currentUser()?.uid ?: run {
+            showLocalFeatureUnavailable()
+            return
+        }
+        viewModelScope.launch {
+            try {
+                repository.sendFriendRequest(uid, username)
+                _uiState.update {
+                    it.copy(showAddFriendDialog = false, snackbarMessage = "تم إرسال طلب الصداقة.")
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                showError(error)
+            }
+        }
+    }
+
+    fun acceptFriendRequest(request: FriendRequest) {
+        val uid = repository.currentUser()?.uid ?: run {
+            showLocalFeatureUnavailable()
+            return
+        }
+        viewModelScope.launch {
+            try {
+                repository.acceptFriendRequest(uid, request)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                showError(error)
+            }
+        }
+    }
+
+    fun rejectFriendRequest(request: FriendRequest) {
+        val uid = repository.currentUser()?.uid ?: run {
+            showLocalFeatureUnavailable()
+            return
+        }
+        viewModelScope.launch {
+            try {
+                repository.rejectFriendRequest(uid, request)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                showError(error)
+            }
+        }
     }
 
     fun consumeSnackbar() {
         _uiState.update { it.copy(snackbarMessage = null) }
     }
 
-    private fun currentClockTime(): String =
-        SimpleDateFormat("HH:mm", Locale.US).format(Date())
+    fun checkForUpdate() {
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(updateChecking = true, updateAvailable = false, updateMessage = null)
+            }
+            try {
+                val update = withContext(Dispatchers.IO) { updateManager.check() }
+                pendingUpdate = update
+                _uiState.update {
+                    it.copy(
+                        updateChecking = false,
+                        updateAvailable = update != null,
+                        updateVersionName = update?.versionName.orEmpty(),
+                        updateMessage = if (update == null) "أنت تستخدم أحدث إصدار." else null,
+                    )
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(
+                        updateChecking = false,
+                        updateAvailable = false,
+                        updateMessage = error.localizedMessage ?: "تعذر التحقق من التحديث.",
+                    )
+                }
+            }
+        }
+    }
 
-    companion object {
-        fun formatDuration(totalSeconds: Int): String {
-            val mins = totalSeconds / 60
-            val secs = totalSeconds % 60
-            return String.format(Locale.US, "%02d:%02d", mins, secs)
+    fun downloadAndInstallUpdate() {
+        val update = pendingUpdate ?: run {
+            _uiState.update { it.copy(updateMessage = "افحص التحديث أولاً.") }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(updateChecking = true, updateMessage = "جارٍ تنزيل التحديث…") }
+            try {
+                val apk = withContext(Dispatchers.IO) { updateManager.downloadAndOpen(update) }
+                updateManager.openInstaller(apk)
+                _uiState.update {
+                    it.copy(updateChecking = false, updateMessage = "اكمل التثبيت من نافذة Android.")
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(
+                        updateChecking = false,
+                        updateMessage = error.localizedMessage ?: "تعذر تنزيل التحديث.",
+                    )
+                }
+            }
+        }
+
+    }
+
+    fun installUpdateFromUri(uri: Uri) {
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(updateChecking = true, updateMessage = "جارٍ التحقق من ملف التحديث…")
+            }
+            try {
+                val apk = withContext(Dispatchers.IO) { updateManager.installFromUri(uri) }
+                updateManager.openInstaller(apk)
+                _uiState.update {
+                    it.copy(updateChecking = false, updateMessage = "اكمل التثبيت من نافذة Android.")
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(
+                        updateChecking = false,
+                        updateMessage = error.localizedMessage ?: "تعذر تثبيت ملف التحديث.",
+                    )
+                }
+            }
+        }
+    }
+
+    override fun onCleared() {
+        clearDataListeners()
+        super.onCleared()
+    }
+
+    private fun showLocalFeatureUnavailable() {
+        _uiState.update {
+            it.copy(snackbarMessage = "هذه الميزة تحتاج خادماً ومزامنة عبر الإنترنت، وهي غير متاحة للحساب المحلي.")
         }
     }
 }

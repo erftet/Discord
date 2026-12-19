@@ -21,11 +21,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DoneAll
-import androidx.compose.material.icons.rounded.PresentToAll
-import androidx.compose.material.icons.rounded.Videocam
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -55,8 +50,6 @@ import com.example.ui.theme.MonoSmallStyle
 fun HomeScreen(
     uiState: BtuthUiState,
     bottomPadding: PaddingValues,
-    onStartVideoCall: () -> Unit,
-    onStartScreenShare: () -> Unit,
     onOpenChat: (String) -> Unit,
     onViewAllChats: () -> Unit,
     modifier: Modifier = Modifier,
@@ -141,145 +134,28 @@ fun HomeScreen(
 
                         Spacer(modifier = Modifier.height(2.dp))
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Button(
-                                onClick = onStartVideoCall,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(48.dp)
-                                    .testTag("home_video_call_button"),
-                                shape = CircleShape,
-                                contentPadding = PaddingValues(horizontal = 12.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = scheme.primary,
-                                    contentColor = scheme.onPrimary,
-                                ),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Videocam,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = stringResource(R.string.action_video_call),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-
-                            Button(
-                                onClick = onStartScreenShare,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(48.dp)
-                                    .testTag("home_screen_share_button"),
-                                shape = CircleShape,
-                                contentPadding = PaddingValues(horizontal = 12.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = scheme.secondaryContainer,
-                                    contentColor = scheme.onSecondaryContainer,
-                                ),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.PresentToAll,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = stringResource(R.string.action_screen_share),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
                     }
                 }
             }
         }
 
-        // KPI Stat Cards Row
+        // Friend count from the authenticated user's Firestore friend list.
         item {
-            Row(
+            GlassCard(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                shape = RoundedCornerShape(20.dp),
             ) {
-                GlassCard(
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("stat_unread_card"),
-                    shape = RoundedCornerShape(20.dp),
-                    onClick = onViewAllChats,
-                ) {
                     Text(
-                        text = stringResource(R.string.stat_unread_messages),
+                        text = stringResource(R.string.stat_friends),
                         style = MaterialTheme.typography.labelSmall,
                         color = scheme.onSurfaceVariant,
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = uiState.totalUnreadCount.toString(),
+                        text = uiState.contacts.size.toString(),
                         style = MaterialTheme.typography.headlineLarge,
                         color = scheme.primary,
                     )
-                }
-
-                GlassCard(
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("stat_online_card"),
-                    shape = RoundedCornerShape(20.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.stat_online_friends),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = scheme.onSurfaceVariant,
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = uiState.onlineFriendsCount.toString(),
-                        style = MaterialTheme.typography.headlineLarge,
-                        color = extended.online,
-                    )
-                }
-            }
-        }
-
-        // Active quality pill banner
-        item {
-            GlassCard(
-                shape = RoundedCornerShape(20.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(R.string.home_quality_label),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = scheme.onSurface,
-                    )
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(scheme.primary.copy(alpha = 0.12f))
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                    ) {
-                        Text(
-                            text = uiState.defaultQuality.label,
-                            style = MonoSmallStyle,
-                            color = scheme.primary,
-                        )
-                    }
-                }
             }
         }
 
@@ -363,7 +239,7 @@ private fun HomeQuickChatCard(
                     Text(
                         text = thread.displayTimestamp,
                         style = MonoSmallStyle,
-                        color = if (thread.unreadCount > 0) scheme.primary else scheme.onSurfaceVariant,
+                        color = scheme.onSurfaceVariant,
                     )
                 }
                 Row(
@@ -372,44 +248,13 @@ private fun HomeQuickChatCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = if (contact.isTyping && thread.unreadCount > 0) {
-                            stringResource(R.string.chat_typing)
-                        } else {
-                            thread.lastMessage?.text.orEmpty()
-                        },
+                        text = thread.lastMessage?.text ?: thread.lastMessagePreview.orEmpty(),
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (contact.isTyping && thread.unreadCount > 0) {
-                            scheme.primary
-                        } else {
-                            scheme.onSurfaceVariant
-                        },
+                        color = scheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    if (thread.unreadCount > 0) {
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(scheme.primary)
-                                .padding(horizontal = 8.dp, vertical = 2.dp),
-                        ) {
-                            Text(
-                                text = thread.unreadCount.toString(),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = scheme.onPrimary,
-                            )
-                        }
-                    } else if (thread.lastMessage?.isOutgoing == true && thread.lastMessage?.isRead == true) {
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Icon(
-                            imageVector = Icons.Rounded.DoneAll,
-                            contentDescription = stringResource(R.string.cd_read_receipt),
-                            tint = scheme.primary,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
                 }
             }
         }

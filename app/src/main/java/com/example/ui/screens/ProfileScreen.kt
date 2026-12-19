@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,11 +20,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -41,13 +46,20 @@ import com.example.ui.theme.MonoSmallStyle
 fun ProfileScreen(
     uiState: BtuthUiState,
     bottomPadding: PaddingValues,
-    onOpenQualitySheet: () -> Unit,
-    onToggleNotifications: () -> Unit,
     onToggleTheme: () -> Unit,
+    onSignOut: () -> Unit,
+    onCheckUpdate: () -> Unit,
+    onInstallUpdate: () -> Unit,
+    onInstallUpdateFromFile: (android.net.Uri) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     val extended = BtuthThemeExtras.colors
+    val apkPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        uri?.let(onInstallUpdateFromFile)
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -66,52 +78,58 @@ fun ProfileScreen(
                 shape = RoundedCornerShape(24.dp),
                 contentPadding = PaddingValues(22.dp),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(64.dp)
-                            .clip(CircleShape)
-                            .background(scheme.primary),
-                        contentAlignment = Alignment.Center,
+                Column {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        Text(
-                            text = "أ ط",
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = scheme.onPrimary,
-                        )
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            text = stringResource(R.string.profile_display_name),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = scheme.onSurface,
-                        )
-                        Text(
-                            text = stringResource(R.string.profile_handle),
-                            style = MonoSmallStyle,
-                            color = scheme.onSurfaceVariant,
-                        )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        Box(
+                            modifier = Modifier
+                                .size(64.dp)
+                                .clip(CircleShape)
+                                .background(scheme.primary),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Verified,
-                                contentDescription = stringResource(R.string.cd_verified_email),
-                                tint = extended.success,
-                                modifier = Modifier.size(15.dp),
+                            if (uiState.profilePhotoUrl.isNotBlank()) {
+                                AsyncImage(
+                                    model = uiState.profilePhotoUrl,
+                                    contentDescription = "صورة الملف الشخصي",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            } else {
+                                Text(
+                                    text = uiState.profileName.trim()
+                                        .split(Regex("\\s+"))
+                                        .take(2)
+                                        .mapNotNull { it.firstOrNull()?.toString() }
+                                        .joinToString("")
+                                        .ifBlank { "BT" },
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    color = scheme.onPrimary,
+                                )
+                            }
+                        }
+
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = uiState.profileName,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = scheme.onSurface,
                             )
                             Text(
-                                text = stringResource(R.string.profile_email_verified),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = extended.success,
+                                text = uiState.profileHandle.ifBlank { uiState.profileEmail },
+                                style = MonoSmallStyle,
+                                color = scheme.onSurfaceVariant,
                             )
                         }
                     }
+                    Text(
+                        text = "حساب محلي على هذا الجهاز",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = scheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
                 }
             }
         }
@@ -123,74 +141,6 @@ fun ProfileScreen(
                 shape = RoundedCornerShape(24.dp),
                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
             ) {
-                // Default Screen Share Quality
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .minimumInteractiveComponentSize()
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable(onClick = onOpenQualitySheet)
-                        .padding(vertical = 12.dp)
-                        .testTag("profile_quality_row"),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(R.string.profile_default_quality),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = scheme.onSurface,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = uiState.defaultQuality.label,
-                        style = MonoSmallStyle,
-                        color = scheme.primary,
-                    )
-                }
-
-                HorizontalDivider(color = extended.glassBorder)
-
-                // Notifications Toggle Pill
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .minimumInteractiveComponentSize()
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable(onClick = onToggleNotifications)
-                        .padding(vertical = 12.dp)
-                        .testTag("profile_notifications_row"),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(R.string.profile_notifications),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = scheme.onSurface,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(
-                                if (uiState.notificationsEnabled) extended.success.copy(alpha = 0.15f)
-                                else scheme.surfaceContainerHigh,
-                            )
-                            .padding(horizontal = 12.dp, vertical = 5.dp),
-                    ) {
-                        Text(
-                            text = stringResource(
-                                if (uiState.notificationsEnabled) R.string.profile_notifications_on
-                                else R.string.profile_notifications_off,
-                            ),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (uiState.notificationsEnabled) extended.success else scheme.onSurfaceVariant,
-                        )
-                    }
-                }
-
-                HorizontalDivider(color = extended.glassBorder)
-
                 // Dark Mode Toggle Row
                 Row(
                     modifier = Modifier
@@ -231,28 +181,6 @@ fun ProfileScreen(
 
                 HorizontalDivider(color = extended.glassBorder)
 
-                // Encryption Badge Row
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(R.string.profile_encryption_label),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = scheme.onSurface,
-                    )
-                    Text(
-                        text = stringResource(R.string.profile_encryption_value),
-                        style = MonoSmallStyle,
-                        color = extended.success,
-                    )
-                }
-
-                HorizontalDivider(color = extended.glassBorder)
-
                 // App Version Row
                 Row(
                     modifier = Modifier
@@ -271,6 +199,76 @@ fun ProfileScreen(
                         style = MonoSmallStyle,
                         color = scheme.onSurfaceVariant,
                     )
+                }
+
+                HorizontalDivider(color = extended.glassBorder)
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (uiState.updateAvailable) {
+                        Text(
+                            text = "يتوفر إصدار جديد ${uiState.updateVersionName}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = scheme.primary,
+                        )
+                        TextButton(
+                            onClick = onInstallUpdate,
+                            enabled = !uiState.updateChecking,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            if (uiState.updateChecking) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                            } else {
+                                Text("تنزيل وتثبيت التحديث")
+                            }
+                        }
+                    } else {
+                        TextButton(
+                            onClick = onCheckUpdate,
+                            enabled = !uiState.updateChecking,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            if (uiState.updateChecking) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                            } else {
+                                Text("فحص التحديث")
+                            }
+                        }
+                    }
+                    TextButton(
+                        onClick = { apkPicker.launch(arrayOf("application/vnd.android.package-archive")) },
+                        enabled = !uiState.updateChecking,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("اختيار APK مرسل للتحديث")
+                    }
+                    uiState.updateMessage?.let { message ->
+                        Text(
+                            text = message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                HorizontalDivider(color = extended.glassBorder)
+                TextButton(
+                    onClick = onSignOut,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("profile_sign_out"),
+                ) {
+                    Text("تسجيل الخروج", color = scheme.error)
                 }
             }
         }

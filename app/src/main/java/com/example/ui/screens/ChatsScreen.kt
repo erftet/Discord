@@ -2,9 +2,12 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -34,16 +37,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Send
-import androidx.compose.material.icons.rounded.AttachFile
-import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.Forum
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -72,7 +68,6 @@ import com.example.model.BtuthContact
 import com.example.model.BtuthUiState
 import com.example.model.ChatMessage
 import com.example.model.ChatThread
-import com.example.model.MessageKind
 import com.example.ui.components.ContactAvatar
 import com.example.ui.components.GlassCard
 import com.example.ui.theme.BtuthThemeExtras
@@ -86,10 +81,6 @@ fun ChatsScreen(
     onOpenChat: (String) -> Unit,
     onCloseChat: () -> Unit,
     onSendMessage: (String) -> Unit,
-    onAttachClick: () -> Unit,
-    onVoiceCall: (String) -> Unit,
-    onVideoCall: (String) -> Unit,
-    onToggleVoicePlayback: (ChatMessage) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val activeContact = uiState.activeContact
@@ -102,7 +93,20 @@ fun ChatsScreen(
     AnimatedContent(
         targetState = activeContact != null && activeThread != null,
         transitionSpec = {
-            fadeIn(tween(220)) togetherWith fadeOut(tween(160))
+            val openingChat = targetState
+            (
+                fadeIn(tween(220, delayMillis = 40, easing = FastOutSlowInEasing)) +
+                    slideInHorizontally(
+                        initialOffsetX = { if (openingChat) it else -it / 3 },
+                        animationSpec = tween(320, easing = FastOutSlowInEasing),
+                    )
+                ) togetherWith (
+                fadeOut(tween(180, easing = FastOutSlowInEasing)) +
+                    slideOutHorizontally(
+                        targetOffsetX = { if (openingChat) -it / 3 else it },
+                        animationSpec = tween(320, easing = FastOutSlowInEasing),
+                    )
+                )
         },
         modifier = modifier.fillMaxSize(),
         label = "chats_view_transition",
@@ -111,14 +115,9 @@ fun ChatsScreen(
             ActiveChatView(
                 contact = activeContact,
                 thread = activeThread,
-                playingVoiceMessageId = uiState.playingVoiceMessageId,
                 bottomPadding = bottomPadding,
                 onBack = onCloseChat,
                 onSendMessage = onSendMessage,
-                onAttachClick = onAttachClick,
-                onVoiceCall = { onVoiceCall(activeContact.id) },
-                onVideoCall = { onVideoCall(activeContact.id) },
-                onToggleVoicePlayback = onToggleVoicePlayback,
             )
         } else {
             ChatListView(
@@ -320,8 +319,6 @@ private fun ChatRowCard(
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val isTypingActive = contact.isTyping && thread.unreadCount > 0
-
     GlassCard(
         modifier = Modifier
             .fillMaxWidth()
@@ -363,7 +360,7 @@ private fun ChatRowCard(
                     Text(
                         text = thread.displayTimestamp,
                         style = MonoSmallStyle,
-                        color = if (thread.unreadCount > 0) scheme.primary else scheme.onSurfaceVariant,
+                        color = scheme.onSurfaceVariant,
                     )
                 }
 
@@ -373,39 +370,13 @@ private fun ChatRowCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = if (isTypingActive) {
-                            stringResource(R.string.chat_typing)
-                        } else {
-                            thread.lastMessage?.text.orEmpty()
-                        },
+                        text = thread.lastMessage?.text ?: thread.lastMessagePreview.orEmpty(),
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (isTypingActive) scheme.primary else scheme.onSurfaceVariant,
+                        color = scheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    if (thread.unreadCount > 0) {
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(scheme.primary)
-                                .padding(horizontal = 8.dp, vertical = 2.dp),
-                        ) {
-                            Text(
-                                text = thread.unreadCount.toString(),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = scheme.onPrimary,
-                            )
-                        }
-                    } else if (thread.lastMessage?.isOutgoing == true && thread.lastMessage?.isRead == true) {
-                        Icon(
-                            imageVector = Icons.Rounded.DoneAll,
-                            contentDescription = stringResource(R.string.cd_read_receipt),
-                            tint = scheme.primary,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
                 }
             }
         }
@@ -416,14 +387,9 @@ private fun ChatRowCard(
 private fun ActiveChatView(
     contact: BtuthContact,
     thread: ChatThread,
-    playingVoiceMessageId: String?,
     bottomPadding: PaddingValues,
     onBack: () -> Unit,
     onSendMessage: (String) -> Unit,
-    onAttachClick: () -> Unit,
-    onVoiceCall: () -> Unit,
-    onVideoCall: () -> Unit,
-    onToggleVoicePlayback: (ChatMessage) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     val extended = BtuthThemeExtras.colors
@@ -508,56 +474,13 @@ private fun ActiveChatView(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                text = stringResource(
-                                    if (contact.isOnline) R.string.chat_status_online
-                                    else R.string.chat_status_offline,
-                                ),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (contact.isOnline) extended.online else scheme.onSurfaceVariant,
+                                text = contact.handle,
+                                style = MonoSmallStyle,
+                                color = scheme.onSurfaceVariant,
                             )
                         }
                     }
 
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(
-                            onClick = onVoiceCall,
-                            modifier = Modifier.testTag("chat_voice_call_button"),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(CircleShape)
-                                    .background(scheme.surfaceContainerHigh),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Call,
-                                    contentDescription = stringResource(R.string.cd_voice_call),
-                                    tint = scheme.primary,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                        }
-                        IconButton(
-                            onClick = onVideoCall,
-                            modifier = Modifier.testTag("chat_video_call_button"),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(CircleShape)
-                                    .background(scheme.surfaceContainerHigh),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Videocam,
-                                    contentDescription = stringResource(R.string.cd_video_call),
-                                    tint = scheme.primary,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                        }
-                    }
                 }
 
                 HorizontalDivider(color = extended.glassBorder)
@@ -572,11 +495,7 @@ private fun ActiveChatView(
                     contentPadding = PaddingValues(vertical = 4.dp),
                 ) {
                     items(thread.messages, key = { it.id }) { msg ->
-                        MessageBubble(
-                            message = msg,
-                            isPlayingVoice = playingVoiceMessageId == msg.id,
-                            onToggleVoice = { onToggleVoicePlayback(msg) },
-                        )
+                        MessageBubble(message = msg)
                     }
                 }
 
@@ -586,26 +505,6 @@ private fun ActiveChatView(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    IconButton(
-                        onClick = onAttachClick,
-                        modifier = Modifier.testTag("attach_media_button"),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(scheme.surfaceContainerHigh),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.AttachFile,
-                                contentDescription = stringResource(R.string.cd_attach_media),
-                                tint = scheme.onSurfaceVariant,
-                                modifier = Modifier.size(19.dp),
-                            )
-                        }
-                    }
-
                     Surface(
                         modifier = Modifier.weight(1f),
                         shape = CircleShape,
@@ -681,11 +580,7 @@ private fun ActiveChatView(
 }
 
 @Composable
-private fun MessageBubble(
-    message: ChatMessage,
-    isPlayingVoice: Boolean,
-    onToggleVoice: () -> Unit,
-) {
+private fun MessageBubble(message: ChatMessage) {
     val scheme = MaterialTheme.colorScheme
     val isOutgoing = message.isOutgoing
     val bubbleColor = if (isOutgoing) scheme.primary else scheme.surfaceContainerHigh
@@ -710,79 +605,11 @@ private fun MessageBubble(
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                when (message.kind) {
-                    MessageKind.VOICE -> {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(textColor.copy(alpha = 0.16f))
-                                    .clickable(onClick = onToggleVoice),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = if (isPlayingVoice) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                    contentDescription = message.text,
-                                    tint = textColor,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-                            Column {
-                                Text(
-                                    text = message.text,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = textColor,
-                                )
-                                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    listOf(6, 12, 8, 16, 10, 14, 7, 11, 6, 15, 9, 13).forEachIndexed { idx, h ->
-                                        Box(
-                                            modifier = Modifier
-                                                .width(3.dp)
-                                                .height(h.dp)
-                                                .clip(CircleShape)
-                                                .background(
-                                                    if (isPlayingVoice && idx < 7) textColor
-                                                    else textColor.copy(alpha = 0.45f),
-                                                )
-                                                .align(Alignment.CenterVertically),
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    MessageKind.DOCUMENT -> {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Description,
-                                contentDescription = null,
-                                tint = textColor,
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Text(
-                                text = message.text,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = textColor,
-                            )
-                        }
-                    }
-
-                    else -> {
-                        Text(
-                            text = message.text,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = textColor,
-                        )
-                    }
-                }
+                Text(
+                    text = message.text,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = textColor,
+                )
 
                 Row(
                     modifier = Modifier.align(if (isOutgoing) Alignment.End else Alignment.Start),
@@ -794,14 +621,6 @@ private fun MessageBubble(
                         style = MonoSmallStyle,
                         color = metaColor,
                     )
-                    if (isOutgoing && message.isRead) {
-                        Icon(
-                            imageVector = Icons.Rounded.DoneAll,
-                            contentDescription = stringResource(R.string.cd_read_receipt),
-                            tint = metaColor,
-                            modifier = Modifier.size(14.dp),
-                        )
-                    }
                 }
             }
         }

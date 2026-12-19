@@ -1,16 +1,22 @@
 package com.example
 
 import android.os.Bundle
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
+import android.media.ToneGenerator
+import android.media.AudioManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -27,8 +33,10 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -37,23 +45,22 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.model.MainTab
-import com.example.model.MessageKind
 import com.example.ui.BtuthViewModel
 import com.example.ui.components.BtuthBackdrop
 import com.example.ui.components.BtuthFloatingNavBar
 import com.example.ui.components.BtuthSideNavigationRail
 import com.example.ui.components.BtuthTopHeader
 import com.example.ui.components.tabTitleResource
-import com.example.ui.screens.ActiveCallOverlay
-import com.example.ui.screens.AttachMediaBottomSheet
+import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.CallsScreen
 import com.example.ui.screens.ChatsScreen
 import com.example.ui.screens.FriendsScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.NewChatBottomSheet
 import com.example.ui.screens.ProfileScreen
-import com.example.ui.screens.QualityPickerBottomSheet
 import com.example.ui.theme.BtuthConnectTheme
+import com.example.ui.screens.IntroScreen
+import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -62,13 +69,60 @@ class MainActivity : ComponentActivity() {
         setContent {
             val viewModel: BtuthViewModel = viewModel()
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            var showIntro by remember { mutableStateOf(true) }
 
             BtuthConnectTheme(darkTheme = uiState.isDarkTheme) {
-                BtuthConnectApp(
-                    viewModel = viewModel,
-                    uiState = uiState,
-                )
+                if (showIntro) {
+                    IntroScreen()
+                    LaunchedEffect(Unit) {
+                        playIntroFeedback()
+                        delay(3000)
+                        showIntro = false
+                    }
+                } else {
+                    if (!uiState.isAuthenticated) {
+                        AuthScreen(
+                            busy = uiState.authBusy,
+                            errorMessage = uiState.authError,
+                            onSignIn = viewModel::signIn,
+                            onCreateAccount = viewModel::createAccount,
+                        )
+                    } else {
+                        BtuthConnectApp(
+                            viewModel = viewModel,
+                            uiState = uiState,
+                        )
+                    }
+                }
             }
+        }
+    }
+
+    private fun playIntroFeedback() {
+        val vibrator = if (Build.VERSION.SDK_INT >= 31) {
+            val manager = getSystemService(VibratorManager::class.java)
+            manager?.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            getSystemService(VIBRATOR_SERVICE) as? Vibrator
+        }
+        if (Build.VERSION.SDK_INT >= 26) {
+            vibrator?.vibrate(
+                VibrationEffect.createWaveform(
+                    longArrayOf(0, 90, 70, 180),
+                    intArrayOf(0, 90, 0, 170),
+                    -1,
+                ),
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            vibrator?.vibrate(longArrayOf(0, 90, 70, 180), -1)
+        }
+        try {
+            val tone = ToneGenerator(AudioManager.STREAM_MUSIC, 55)
+            tone.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 240)
+            android.os.Handler(mainLooper).postDelayed({ tone.release() }, 320)
+        } catch (_: RuntimeException) {
         }
     }
 }
@@ -87,10 +141,6 @@ private fun BtuthConnectApp(
             viewModel.consumeSnackbar()
         }
     }
-
-    val photoAttachmentText = stringResource(R.string.sent_attachment_photo)
-    val docAttachmentText = stringResource(R.string.sent_attachment_doc)
-    val voiceAttachmentText = stringResource(R.string.sent_attachment_voice)
 
     BtuthBackdrop {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -146,7 +196,31 @@ private fun BtuthConnectApp(
                             AnimatedContent(
                                 targetState = uiState.selectedTab,
                                 transitionSpec = {
-                                    fadeIn(tween(200)) togetherWith fadeOut(tween(150))
+                                    val forward = targetState.ordinal >= initialState.ordinal
+                                    val enterOffset = if (forward) 38 else -38
+                                    val exitOffset = if (forward) -38 else 38
+                                    (fadeIn(
+                                        tween(
+                                            durationMillis = 220,
+                                            delayMillis = 60,
+                                            easing = FastOutSlowInEasing,
+                                        ),
+                                    ) + slideInHorizontally(
+                                        initialOffsetX = { enterOffset },
+                                        animationSpec = tween(
+                                            durationMillis = 320,
+                                            easing = FastOutSlowInEasing,
+                                        ),
+                                    )) togetherWith (
+                                        fadeOut(tween(180, easing = FastOutSlowInEasing)) +
+                                            slideOutHorizontally(
+                                                targetOffsetX = { exitOffset },
+                                                animationSpec = tween(
+                                                    durationMillis = 320,
+                                                    easing = FastOutSlowInEasing,
+                                                ),
+                                            )
+                                        )
                                 },
                                 modifier = Modifier
                                     .weight(1f)
@@ -157,12 +231,6 @@ private fun BtuthConnectApp(
                                     MainTab.HOME -> HomeScreen(
                                         uiState = uiState,
                                         bottomPadding = navBottomPadding,
-                                        onStartVideoCall = {
-                                            viewModel.startCall(isVideo = true, isScreenSharing = false)
-                                        },
-                                        onStartScreenShare = {
-                                            viewModel.startCall(isVideo = true, isScreenSharing = true)
-                                        },
                                         onOpenChat = viewModel::openChat,
                                         onViewAllChats = { viewModel.selectTab(MainTab.CHATS) },
                                     )
@@ -174,27 +242,10 @@ private fun BtuthConnectApp(
                                         onOpenChat = viewModel::openChat,
                                         onCloseChat = viewModel::closeActiveChat,
                                         onSendMessage = { text -> viewModel.sendMessage(text) },
-                                        onAttachClick = { viewModel.setShowAttachSheet(true) },
-                                        onVoiceCall = { contactId ->
-                                            viewModel.startCall(contactId = contactId, isVideo = false)
-                                        },
-                                        onVideoCall = { contactId ->
-                                            viewModel.startCall(contactId = contactId, isVideo = true)
-                                        },
-                                        onToggleVoicePlayback = viewModel::toggleVoicePlayback,
                                     )
 
                                     MainTab.CALLS -> CallsScreen(
-                                        uiState = uiState,
                                         bottomPadding = navBottomPadding,
-                                        onSelectFilter = viewModel::selectCallFilter,
-                                        onStartCall = { contactId, isVideo, isScreenShare ->
-                                            viewModel.startCall(
-                                                contactId = contactId,
-                                                isVideo = isVideo,
-                                                isScreenSharing = isScreenShare,
-                                            )
-                                        },
                                     )
 
                                     MainTab.FRIENDS -> FriendsScreen(
@@ -203,17 +254,19 @@ private fun BtuthConnectApp(
                                         onAcceptRequest = viewModel::acceptFriendRequest,
                                         onRejectRequest = viewModel::rejectFriendRequest,
                                         onOpenChat = viewModel::openChat,
-                                        onCallFriend = { contactId ->
-                                            viewModel.startCall(contactId = contactId, isVideo = false)
-                                        },
+                                        showAddFriendDialog = uiState.showAddFriendDialog,
+                                        onShowAddFriendDialog = viewModel::setShowAddFriendDialog,
+                                        onSendFriendRequest = viewModel::sendFriendRequest,
                                     )
 
                                     MainTab.PROFILE -> ProfileScreen(
                                         uiState = uiState,
                                         bottomPadding = navBottomPadding,
-                                        onOpenQualitySheet = { viewModel.setShowQualitySheet(true) },
-                                        onToggleNotifications = viewModel::toggleNotifications,
                                         onToggleTheme = viewModel::toggleTheme,
+                                        onSignOut = viewModel::signOut,
+                                        onCheckUpdate = viewModel::checkForUpdate,
+                                        onInstallUpdate = viewModel::downloadAndInstallUpdate,
+                                        onInstallUpdateFromFile = viewModel::installUpdateFromUri,
                                     )
                                 }
                             }
@@ -233,25 +286,6 @@ private fun BtuthConnectApp(
             }
         }
 
-        // Full-Screen Active Call & Screen Share Overlay
-        AnimatedVisibility(
-            visible = uiState.activeCall != null,
-            enter = fadeIn(tween(240)) + slideInVertically(initialOffsetY = { it / 6 }),
-            exit = fadeOut(tween(180)) + slideOutVertically(targetOffsetY = { it / 6 }),
-        ) {
-            uiState.activeCall?.let { session ->
-                ActiveCallOverlay(
-                    session = session,
-                    quality = uiState.defaultQuality,
-                    onToggleMute = viewModel::toggleCallMute,
-                    onToggleSpeaker = viewModel::toggleCallSpeaker,
-                    onToggleCamera = viewModel::toggleCallCamera,
-                    onToggleScreenShare = viewModel::toggleCallScreenShare,
-                    onEndCall = viewModel::endCall,
-                )
-            }
-        }
-
         // Bottom Sheets
         if (uiState.showNewChatSheet) {
             NewChatBottomSheet(
@@ -261,34 +295,5 @@ private fun BtuthConnectApp(
             )
         }
 
-        if (uiState.showAttachSheet) {
-            AttachMediaBottomSheet(
-                onSendPhoto = {
-                    viewModel.sendMessage(photoAttachmentText, kind = MessageKind.PHOTO)
-                },
-                onSendDocument = {
-                    viewModel.sendMessage(docAttachmentText, kind = MessageKind.DOCUMENT)
-                },
-                onSendVoice = {
-                    viewModel.sendMessage(voiceAttachmentText, kind = MessageKind.VOICE, voiceSeconds = 18)
-                },
-                onStartScreenShare = {
-                    viewModel.startCall(
-                        contactId = uiState.activeChatId,
-                        isVideo = true,
-                        isScreenSharing = true,
-                    )
-                },
-                onDismiss = { viewModel.setShowAttachSheet(false) },
-            )
-        }
-
-        if (uiState.showQualitySheet) {
-            QualityPickerBottomSheet(
-                selectedQuality = uiState.defaultQuality,
-                onSelectQuality = viewModel::setScreenShareQuality,
-                onDismiss = { viewModel.setShowQualitySheet(false) },
-            )
-        }
     }
 }

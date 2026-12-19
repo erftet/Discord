@@ -16,16 +16,22 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,11 +55,42 @@ fun FriendsScreen(
     onAcceptRequest: (FriendRequest) -> Unit,
     onRejectRequest: (FriendRequest) -> Unit,
     onOpenChat: (String) -> Unit,
-    onCallFriend: (String) -> Unit,
+    showAddFriendDialog: Boolean,
+    onShowAddFriendDialog: (Boolean) -> Unit,
+    onSendFriendRequest: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     val extended = BtuthThemeExtras.colors
+    var friendUsername by remember(showAddFriendDialog) { mutableStateOf("") }
+
+    if (showAddFriendDialog) {
+        AlertDialog(
+            onDismissRequest = { onShowAddFriendDialog(false) },
+            title = { Text("إضافة صديق") },
+            text = {
+                OutlinedTextField(
+                    value = friendUsername,
+                    onValueChange = { friendUsername = it },
+                    label = { Text("اسم المستخدم للحساب") },
+                    singleLine = true,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { onSendFriendRequest(friendUsername.trim()) },
+                    enabled = friendUsername.trim().removePrefix("@").length >= 3,
+                ) {
+                    Text("إرسال الطلب")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { onShowAddFriendDialog(false) }) {
+                    Text("إلغاء")
+                }
+            },
+        )
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -73,6 +110,12 @@ fun FriendsScreen(
                 contentPadding = PaddingValues(18.dp),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Button(
+                        onClick = { onShowAddFriendDialog(true) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("إضافة صديق باسم المستخدم")
+                    }
                     Text(
                         text = stringResource(R.string.friends_requests_title, uiState.friendRequests.size),
                         style = MaterialTheme.typography.titleMedium,
@@ -116,7 +159,6 @@ fun FriendsScreen(
             FriendRowCard(
                 friend = friend,
                 onOpenChat = { onOpenChat(friend.id) },
-                onCall = { onCallFriend(friend.id) },
             )
         }
     }
@@ -208,7 +250,6 @@ private fun FriendRequestRow(
 private fun FriendRowCard(
     friend: BtuthContact,
     onOpenChat: () -> Unit,
-    onCall: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     GlassCard(
@@ -251,44 +292,23 @@ private fun FriendRowCard(
                 }
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(
-                    onClick = onOpenChat,
-                    modifier = Modifier.testTag("friend_chat_${friend.id}"),
+            IconButton(
+                onClick = onOpenChat,
+                modifier = Modifier.testTag("friend_chat_${friend.id}"),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(scheme.surfaceContainerHigh),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(scheme.surfaceContainerHigh),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.ChatBubbleOutline,
-                            contentDescription = stringResource(R.string.nav_chats),
-                            tint = scheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
-                IconButton(
-                    onClick = onCall,
-                    modifier = Modifier.testTag("friend_call_${friend.id}"),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(scheme.primary.copy(alpha = 0.12f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Call,
-                            contentDescription = stringResource(R.string.cd_voice_call),
-                            tint = scheme.primary,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Rounded.ChatBubbleOutline,
+                        contentDescription = stringResource(R.string.nav_chats),
+                        tint = scheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
                 }
             }
         }

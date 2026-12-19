@@ -13,70 +13,29 @@
     <string name="cd_new_chat">محادثة جديدة</string>
     <string name="cd_app_logo">شعار التطبيق</string>
     <string name="cd_back">رجوع</string>
-    <string name="cd_voice_call">مكالمة صوتية</string>
-    <string name="cd_video_call">مكالمة فيديو</string>
-    <string name="cd_attach_media">إرفاق وسائط</string>
     <string name="cd_send_message">إرسال</string>
-    <string name="cd_read_receipt">تمت القراءة</string>
-    <string name="cd_call_back">إعادة الاتصال</string>
-    <string name="cd_online_status">متصل الآن</string>
-    <string name="cd_verified_email">البريد الإلكتروني موثق</string>
     <string name="cd_hero_bg">خلفية البطاقة الرئيسية</string>
 
     <!-- Home Tab -->
-    <string name="home_status_badge">متصل الآن • مشفر</string>
+    <string name="home_status_badge">BTUTH Connect</string>
     <string name="app_version_short">v2.0.0</string>
     <string name="app_version_full">2.0.0 (200)</string>
-    <string name="home_hero_title">جاهز للمكالمات ومشاركة الشاشة</string>
-    <string name="home_hero_subtitle">ابدأ مكالمة صوتية أو مرئية فورية بدقة 1080p ومعدل 60FPS مع مزامنة الصوت.</string>
-    <string name="action_video_call">مكالمة فيديو</string>
-    <string name="action_screen_share">مشاركة الشاشة</string>
-    <string name="stat_unread_messages">رسائل غير مقروءة</string>
-    <string name="stat_online_friends">أصدقاء متصلون</string>
+    <string name="home_hero_title">تواصل مع أصدقائك</string>
+    <string name="home_hero_subtitle">أرسل الرسائل النصية وتابع محادثاتك في الوقت الفعلي.</string>
+    <string name="stat_friends">الأصدقاء</string>
     <string name="home_recent_section">المحادثات النشطة</string>
     <string name="home_view_all">عرض الكل</string>
-    <string name="home_quality_label">الجودة الحالية</string>
 
     <!-- Chats Tab -->
     <string name="chats_search_hint">ابحث في المحادثات أو الرسائل...</string>
     <string name="chats_empty_title">لا توجد محادثات مطابقة</string>
     <string name="chats_empty_subtitle">جرّب البحث باسم مختلف أو ابدأ محادثة جديدة.</string>
-    <string name="chat_status_online">متصل الآن</string>
-    <string name="chat_status_offline">غير متصل</string>
-    <string name="chat_typing">يكتب الآن...</string>
     <string name="chat_message_hint">اكتب رسالة...</string>
-    <string name="chat_yesterday">أمس</string>
     <string name="chat_new_sheet_title">بدء محادثة جديدة</string>
-    <string name="chat_attach_sheet_title">إرفاق ملف أو وسائط</string>
-    <string name="attach_photo">صورة من المعرض</string>
-    <string name="attach_document">مستند أو عرض تقديمي</string>
-    <string name="attach_voice">رسالة صوتية</string>
-    <string name="attach_screen">بدء مشاركة الشاشة</string>
-    <string name="sent_attachment_doc">تم إرسال مستند: عرض_المشروع_v2.pdf</string>
-    <string name="sent_attachment_photo">تم إرسال صورة عالية الدقة</string>
-    <string name="sent_attachment_voice">رسالة صوتية (0:18)</string>
 
     <!-- Calls Tab -->
-    <string name="calls_filter_all">الكل</string>
-    <string name="calls_filter_missed">فائتة</string>
-    <string name="calls_filter_video">فيديو</string>
-    <string name="calls_type_video">مكالمة فيديو</string>
-    <string name="calls_type_audio">مكالمة صوتية</string>
-    <string name="calls_type_screen">مشاركة شاشة</string>
-    <string name="calls_type_missed">مكالمة فائتة</string>
-    <string name="calls_empty_title">لا توجد مكالمات</string>
-    <string name="calls_empty_subtitle">ستظهر مكالماتك الصوتية والمرئية هنا.</string>
-
-    <!-- Active Call Overlay -->
-    <string name="call_connecting">جاري الاتصال...</string>
-    <string name="call_encrypted">اتصال مشفر بالكامل</string>
-    <string name="call_screen_sharing_active">مشاركة الشاشة نشطة</string>
-    <string name="call_mute">كتم</string>
-    <string name="call_unmute">تشغيل</string>
-    <string name="call_speaker">السماعة</string>
-    <string name="call_camera">الكاميرا</string>
-    <string name="call_share">الشاشة</string>
-    <string name="call_end">إنهاء</string>
+    <string name="calls_empty_title">المكالمات غير مهيأة</string>
+    <string name="calls_empty_subtitle">يلزم إعداد WebRTC وخادم TURN قبل تفعيل المكالمات ومشاركة الشاشة.</string>
 
     <!-- Friends Tab -->
     <string name="friends_requests_title">طلبات الصداقة (%1$d)</string>
@@ -84,22 +43,10 @@
     <string name="friends_accept">قبول</string>
     <string name="friends_reject">رفض</string>
     <string name="friends_no_requests">لا توجد طلبات صداقة معلقة حالياً.</string>
-    <string name="friends_accepted_msg">تم قبول طلب صداقة %1$s</string>
-    <string name="friends_rejected_msg">تم رفض طلب صداقة %1$s</string>
 
     <!-- Profile Tab -->
-    <string name="profile_display_name">أحمد طارق</string>
-    <string name="profile_handle">@ahmed_btuth</string>
-    <string name="profile_email_verified">البريد الإلكتروني موثق</string>
-    <string name="profile_default_quality">جودة مشاركة الشاشة الافتراضية</string>
-    <string name="profile_notifications">إشعارات المكالمات والرسائل</string>
-    <string name="profile_notifications_on">مفعلة</string>
-    <string name="profile_notifications_off">متوقفة</string>
     <string name="profile_dark_mode">المظهر الداكن</string>
     <string name="profile_dark_on">مفعل</string>
     <string name="profile_dark_off">فاتح</string>
     <string name="profile_app_version">إصدار التطبيق</string>
-    <string name="profile_quality_sheet_title">اختر جودة مشاركة الشاشة</string>
-    <string name="profile_encryption_label">تشفير المكالمات والرسائل</string>
-    <string name="profile_encryption_value">E2EE</string>
 </resources>
