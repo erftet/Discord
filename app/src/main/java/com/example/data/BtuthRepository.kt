@@ -28,6 +28,14 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+data class RemoteAccount(
+    val uid: String,
+    val email: String,
+    val displayName: String,
+    val username: String,
+    val photoUrl: String,
+)
+
 class BtuthRepository(context: Context) {
     private val app: FirebaseApp? = runCatching {
         FirebaseApp.getApps(context.applicationContext).firstOrNull()
@@ -89,7 +97,12 @@ class BtuthRepository(context: Context) {
         auth?.removeAuthStateListener(listener)
     }
 
-    suspend fun createAccount(email: String, password: String, displayName: String, username: String) {
+    suspend fun createAccount(
+        email: String,
+        password: String,
+        displayName: String,
+        username: String,
+    ): RemoteAccount {
         val firebaseAuth = requireAuth()
         val user = firebaseAuth.createUserWithEmailAndPassword(email.trim(), password).await().user
             ?: error("Firebase did not return the newly created user.")
@@ -99,20 +112,20 @@ class BtuthRepository(context: Context) {
                 .build(),
         ).await()
         try {
-            saveProfile(user, displayName.trim(), username)
+            return saveProfile(user, displayName.trim(), username)
         } catch (error: Exception) {
             user.delete().await()
             throw error
         }
     }
 
-    suspend fun signIn(email: String, password: String) {
+    suspend fun signIn(email: String, password: String): RemoteAccount {
         val result = requireAuth().signInWithEmailAndPassword(email.trim(), password).await()
         val user = result.user ?: error("Firebase did not return the signed-in user.")
-        saveProfile(user, user.displayName.orEmpty())
+        return saveProfile(user, user.displayName.orEmpty())
     }
 
-    suspend fun signInWithGoogle(context: Context) {
+    suspend fun signInWithGoogle(context: Context): RemoteAccount {
         val clientId = BuildConfig.GOOGLE_WEB_CLIENT_ID
         require(clientId.isNotBlank()) {
             "أضف GOOGLE_WEB_CLIENT_ID إلى إعدادات Gradle لتفعيل تسجيل Google."
@@ -134,11 +147,28 @@ class BtuthRepository(context: Context) {
         val firebaseCredential = GoogleAuthProvider.getCredential(googleCredential.idToken, null)
         val user = requireAuth().signInWithCredential(firebaseCredential).await().user
             ?: error("Firebase did not return the Google account.")
-        saveProfile(user, user.displayName.orEmpty())
+        return saveProfile(user, user.displayName.orEmpty())
     }
 
     fun signOut() {
         auth?.signOut()
+    }
+
+    suspend fun currentAccount(): RemoteAccount? {
+        val user = auth?.currentUser ?: return null
+        val profile = requireNotNull(firestore)
+            .collection("users")
+            .document(user.uid)
+            .get()
+            .await()
+        return RemoteAccount(
+            uid = user.uid,
+            email = user.email.orEmpty(),
+            displayName = profile.getString("displayName").orEmpty()
+                .ifBlank { user.displayName.orEmpty() },
+            username = profile.getString("username").orEmpty(),
+            photoUrl = profile.getString("photoUrl").orEmpty(),
+        )
     }
 
     fun observeFriends(
@@ -388,7 +418,7 @@ class BtuthRepository(context: Context) {
         user: FirebaseUser,
         displayName: String,
         requestedUsername: String? = null,
-    ) {
+    ): RemoteAccount {
         val database = requireNotNull(firestore) { "Firebase is not configured for this application." }
         val userRef = database.collection("users").document(user.uid)
         val existing = userRef.get().await()
@@ -422,6 +452,13 @@ class BtuthRepository(context: Context) {
             .document(user.uid)
             .set(mapOf("email" to user.email.orEmpty()), com.google.firebase.firestore.SetOptions.merge())
             .await()
+        return RemoteAccount(
+            uid = user.uid,
+            email = user.email.orEmpty(),
+            displayName = displayName,
+            username = username,
+            photoUrl = user.photoUrl?.toString().orEmpty(),
+        )
     }
 
     private fun requireAuth(): FirebaseAuth =

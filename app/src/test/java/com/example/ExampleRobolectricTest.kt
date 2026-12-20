@@ -40,12 +40,8 @@ class ExampleRobolectricTest {
 
   @Test
   fun `main activity starts and renders the intro screen`() {
-    try {
-      val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
-      assertNotNull("Main activity should render its startup screen", activity.window.decorView)
-    } catch (error: Throwable) {
-      error.printStackTrace()
-      throw error
-    }
+    val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+
+    assertNotNull("Main activity should render its startup screen", activity.window.decorView)
   }
 }

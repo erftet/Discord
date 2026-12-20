@@ -1,16 +1,24 @@
 # BTUTH Connect
 
-Android app, version 2.0.0, package `com.btuth.connect`. Built with Kotlin and Jetpack Compose.
+Android app, version 4.0.0, package `com.btuth.connect`. Built with Kotlin and Jetpack Compose.
 
-## Local accounts (no Firebase or payment required)
+## Accounts and online friend requests
 
-The app's current sign-up and sign-in use a local account store on the device. Passwords are stored as salted PBKDF2 hashes, not as plain text. Android app backup is disabled so account data is removed when the app is uninstalled. These accounts are device-only: they do not verify email addresses, work on another phone, or enable online friends and messaging.
+When Firebase is configured, email/password and Google sign-in use Firebase Authentication. User profiles, unique usernames, friend requests, accepted friends, and text messages use Cloud Firestore with realtime listeners. Requests are only reported as sent after Firestore confirms the write. Local-only accounts are not uploaded or discoverable by online accounts.
 
-The current UI displays this local-only limitation after sign-in. Online friends, messages, profile photo uploads, Google sign-in, calls, and notifications require their respective cloud services and are not enabled by local registration.
+Without Firebase configuration, the app clearly uses device-local accounts and cannot send real online friend requests. Passwords in this local mode are salted PBKDF2 hashes. `1.1.1.1` is Cloudflare's public DNS resolver, not an application backend or database.
 
-## Optional Firebase backend
+### Configure the Firebase backend
 
-The Firebase repository/rules remain in the project for future online features. Firebase setup is optional for local account registration. Do not enable billing, phone/SMS authentication, or Storage just to create a local account. To enable online features later, configure a Firebase project with the free plan where supported, add its Android `google-services.json` under `app/`, then enable only the services you intend to use. Check Firebase plan limits before enabling a service.
+1. Create a Firebase project and register Android package `com.btuth.connect`.
+2. Download its `google-services.json` into `app/` (do not commit it).
+3. In Firebase Authentication, enable Email/Password and, if wanted, Google. For Google, configure the OAuth web client ID as Gradle property `GOOGLE_WEB_CLIENT_ID`.
+4. Create a Cloud Firestore database and deploy this repository's `firestore.rules` using the Firebase console or Firebase CLI.
+5. To build CI APKs with Firebase enabled, set GitHub Actions secret `GOOGLE_SERVICES_JSON_BASE64` to the base64-encoded JSON and set `GOOGLE_WEB_CLIENT_ID` if using Google sign-in.
+
+Authentication and Firestore are available on Firebase's no-cost plan within its current quotas. No public DNS address is needed in the app. Do not enable paid services unless you separately choose to.
+
+The repository does not include a Firebase project configuration. Until one is supplied and the Firestore rules are deployed, this APK remains in local-only mode and real cross-device friend requests are unavailable.
 
 ## Internal app updates
 
@@ -24,8 +32,8 @@ The JSON file must contain:
 
 ```json
 {
-  "versionName": "2.1.0",
-  "versionCode": 210,
+  "versionName": "4.0.0",
+  "versionCode": 400,
   "downloadUrl": "https://example.com/btuth/app-release.apk",
   "sha256": "optional-64-character-sha256"
 }
@@ -56,6 +64,6 @@ Install Android SDK platform 36 and use JDK 21:
 
 The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`. GitHub Actions runs unit tests and uploads the debug APK. To make CI APKs connect to a Firebase project, add repository secrets `GOOGLE_SERVICES_JSON_BASE64` (base64-encoded `google-services.json`) and `GOOGLE_WEB_CLIENT_ID`.
 
-## Not implemented yet
+## Other features not implemented yet
 
 Online account verification/synchronization, voice/video calls, WebRTC screen sharing, incoming-call background handling, FCM notifications, media/document chat attachments, voice-message recording/playback, and end-to-end encryption are not implemented. Those features need additional signaling/server infrastructure and client/server work; the app does not show demo contacts or claim those features are active.

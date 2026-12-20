@@ -77,8 +77,10 @@ class MainActivity : ComponentActivity() {
                         AuthScreen(
                             busy = uiState.authBusy,
                             errorMessage = uiState.authError,
+                            isOnlineMode = viewModel.isOnlineBackendConfigured,
                             onSignIn = viewModel::signIn,
                             onCreateAccount = viewModel::createAccount,
+                            onGoogleSignIn = viewModel::signInWithGoogle,
                         )
                     } else {
                         BtuthConnectApp(

@@ -10,6 +10,7 @@ import com.example.data.AppUpdateManager
 import com.example.data.LocalAccount
 import com.example.data.LocalAccountStore
 import com.example.data.BtuthRepository
+import com.example.data.RemoteAccount
 import com.example.model.BtuthUiState
 import com.example.model.ChatThread
 import com.example.model.FriendRequest
@@ -42,9 +43,24 @@ class BtuthViewModel(application: Application) : AndroidViewModel(application) {
         ),
     )
     val uiState: StateFlow<BtuthUiState> = _uiState.asStateFlow()
+    val isOnlineBackendConfigured: Boolean get() = repository.isConfigured
 
     init {
-        localAccounts.currentAccount()?.let { setLocalAccount(it, showLocalModeNotice = false) }
+        if (repository.isConfigured) {
+            if (repository.currentUser() != null) {
+                viewModelScope.launch {
+                    try {
+                        val account = repository.currentAccount()
+                            ?: error("تعذر تحميل ملف الحساب من الخادم.")
+                        setRemoteAccount(account)
+                    } catch (error: Exception) {
+                        showError(error)
+                    }
+                }
+            }
+        } else {
+            localAccounts.currentAccount()?.let { setLocalAccount(it, showLocalModeNotice = false) }
+        }
         if (com.example.BuildConfig.BTUTH_UPDATE_JSON_URL.isNotBlank()) {
             checkForUpdateOnStart()
         }
@@ -68,16 +84,38 @@ class BtuthViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun signIn(email: String, password: String) {
-        runLocalAuth { localAccounts.signIn(email, password) }
+        if (repository.isConfigured) {
+            runRemoteAuth { repository.signIn(email, password) }
+        } else {
+            runLocalAuth { localAccounts.signIn(email, password) }
+        }
     }
 
     fun createAccount(email: String, password: String, displayName: String, username: String) {
-        runLocalAuth { localAccounts.createAccount(email, password, displayName, username) }
+        if (repository.isConfigured) {
+            runRemoteAuth { repository.createAccount(email, password, displayName, username) }
+        } else {
+            runLocalAuth { localAccounts.createAccount(email, password, displayName, username) }
+        }
+    }
+
+    fun signInWithGoogle() {
+        if (!repository.isConfigured) {
+            _uiState.update {
+                it.copy(authError = "تسجيل Google يحتاج إلى إعداد Firebase لهذا التطبيق.")
+            }
+            return
+        }
+        runRemoteAuth { repository.signInWithGoogle(getApplication()) }
     }
 
     fun signOut() {
         try {
-            localAccounts.signOut()
+            if (repository.isConfigured) {
+                repository.signOut()
+            } else {
+                localAccounts.signOut()
+            }
             clearDataListeners()
             _uiState.update {
                 it.copy(
@@ -123,6 +161,24 @@ class BtuthViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun runRemoteAuth(action: suspend () -> RemoteAccount) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(authBusy = true, authError = null) }
+            try {
+                val account = action()
+                setRemoteAccount(account)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(authError = error.localizedMessage ?: "تعذر الاتصال بالخادم.")
+                }
+            } finally {
+                _uiState.update { it.copy(authBusy = false) }
+            }
+        }
+    }
+
     private fun setLocalAccount(account: LocalAccount, showLocalModeNotice: Boolean) {
         clearDataListeners()
         _uiState.update { state ->
@@ -144,6 +200,58 @@ class BtuthViewModel(application: Application) : AndroidViewModel(application) {
                     null
                 },
             )
+        }
+    }
+
+    private fun setRemoteAccount(account: RemoteAccount) {
+        clearDataListeners()
+        _uiState.update { state ->
+            state.copy(
+                isAuthenticated = true,
+                profileName = account.displayName,
+                profileEmail = account.email,
+                profileHandle = "@${account.username}",
+                profilePhotoUrl = account.photoUrl,
+                contacts = emptyList(),
+                threads = emptyList(),
+                friendRequests = emptyList(),
+                activeChatId = null,
+                authBusy = false,
+                authError = null,
+                snackbarMessage = null,
+            )
+        }
+        friendsListener = repository.observeFriends(account.uid) { contacts, error ->
+            if (error != null) {
+                showError(error)
+            } else {
+                _uiState.update { it.copy(contacts = contacts.orEmpty()) }
+            }
+        }
+        requestsListener = repository.observeFriendRequests(account.uid) { requests, error ->
+            if (error != null) {
+                showError(error)
+            } else {
+                _uiState.update { it.copy(friendRequests = requests.orEmpty()) }
+            }
+        }
+        conversationsListener = repository.observeConversations(account.uid) { threads, error ->
+            if (error != null) {
+                showError(error)
+            } else {
+                _uiState.update { state ->
+                    val loaded = threads.orEmpty()
+                    state.copy(
+                        threads = loaded.map { remoteThread ->
+                            remoteThread.copy(
+                                messages = state.threads
+                                    .find { it.contactId == remoteThread.contactId }
+                                    ?.messages.orEmpty(),
+                            )
+                        },
+                    )
+                }
+            }
         }
     }
 

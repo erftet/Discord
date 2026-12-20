@@ -31,8 +31,10 @@ import com.example.ui.components.BtuthBackdrop
 fun AuthScreen(
     busy: Boolean,
     errorMessage: String?,
+    isOnlineMode: Boolean,
     onSignIn: (String, String) -> Unit,
     onCreateAccount: (String, String, String, String) -> Unit,
+    onGoogleSignIn: () -> Unit,
 ) {
     var isCreatingAccount by remember { mutableStateOf(false) }
     var displayName by remember { mutableStateOf("") }
@@ -64,12 +66,20 @@ fun AuthScreen(
                         color = MaterialTheme.colorScheme.primary,
                     )
                     Text(
-                        text = if (isCreatingAccount) "أنشئ حساباً على هذا الجهاز" else "سجّل الدخول إلى حسابك المحلي",
+                        text = if (isOnlineMode) {
+                            if (isCreatingAccount) "أنشئ حساباً متصلاً" else "سجّل الدخول إلى حسابك"
+                        } else {
+                            if (isCreatingAccount) "أنشئ حساباً محلياً" else "سجّل الدخول إلى حسابك المحلي"
+                        },
                         style = MaterialTheme.typography.titleMedium,
                     )
 
                     Text(
-                        text = "حساب محلي مجاني على هذا الهاتف. لا يحتاج Firebase أو بطاقة دفع، ولا يرسل رسالة تأكيد للبريد. بيانات الحساب تُحذف عند حذف التطبيق ولا تنتقل إلى أجهزة أخرى.",
+                        text = if (isOnlineMode) {
+                            "حسابك متصل بخدمات Firebase. استخدم البريد واسم المستخدم نفسه لإرسال واستقبال طلبات الصداقة."
+                        } else {
+                            "حساب محلي على هذا الهاتف فقط. لا يستطيع إرسال طلبات صداقة عبر الإنترنت. اربط Firebase لتمكين الحسابات والطلبات الحقيقية."
+                        },
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -150,6 +160,16 @@ fun AuthScreen(
                             )
                         } else {
                             Text(if (isCreatingAccount) "إنشاء الحساب" else "تسجيل الدخول")
+                        }
+                    }
+
+                    if (isOnlineMode) {
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = onGoogleSignIn,
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !busy,
+                        ) {
+                            Text("المتابعة باستخدام Google")
                         }
                     }
 

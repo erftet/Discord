@@ -44,12 +44,24 @@ service cloud.firestore {
         allow get: if isOwner(userId) || (signedIn() && request.auth.uid == senderId);
         allow list: if isOwner(userId);
         allow create: if signedIn() &&
+          userId != senderId &&
           request.auth.uid == senderId &&
+          request.resource.data.keys().hasOnly([
+            'uid',
+            'displayName',
+            'username',
+            'photoUrl',
+            'createdAt'
+          ]) &&
+          exists(/databases/$(database)/documents/users/$(userId)) &&
           request.resource.data.uid == senderId &&
           request.resource.data.displayName ==
             get(/databases/$(database)/documents/users/$(senderId)).data.displayName &&
           request.resource.data.username ==
-            get(/databases/$(database)/documents/users/$(senderId)).data.username;
+            get(/databases/$(database)/documents/users/$(senderId)).data.username &&
+          request.resource.data.photoUrl ==
+            get(/databases/$(database)/documents/users/$(senderId)).data.photoUrl &&
+          request.resource.data.createdAt == request.time;
         allow delete: if isOwner(userId) || (signedIn() && request.auth.uid == senderId);
         allow update: if false;
       }
