@@ -44,6 +44,8 @@ class BtuthViewModel(application: Application) : AndroidViewModel(application) {
     )
     val uiState: StateFlow<BtuthUiState> = _uiState.asStateFlow()
     val isOnlineBackendConfigured: Boolean get() = repository.isConfigured
+    val isGoogleSignInConfigured: Boolean get() =
+        repository.isConfigured && com.example.BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank()
 
     init {
         if (repository.isConfigured) {

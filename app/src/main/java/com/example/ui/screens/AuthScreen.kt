@@ -32,6 +32,7 @@ fun AuthScreen(
     busy: Boolean,
     errorMessage: String?,
     isOnlineMode: Boolean,
+    isGoogleSignInEnabled: Boolean,
     onSignIn: (String, String) -> Unit,
     onCreateAccount: (String, String, String, String) -> Unit,
     onGoogleSignIn: () -> Unit,
@@ -163,7 +164,7 @@ fun AuthScreen(
                         }
                     }
 
-                    if (isOnlineMode) {
+                    if (isGoogleSignInEnabled) {
                         androidx.compose.material3.OutlinedButton(
                             onClick = onGoogleSignIn,
                             modifier = Modifier.fillMaxWidth(),

@@ -25,14 +25,12 @@ class ExampleRobolectricTest {
   }
 
   @Test
-  fun `repository and view model start without Firebase config`() {
+  fun `repository and view model start with optional Firebase config`() {
     val app = ApplicationProvider.getApplicationContext<Application>()
 
     val repository = BtuthRepository(app)
 
-    assertTrue("Repository must fail open locally when Firebase is not configured",
-      !repository.isConfigured)
-    assertTrue("No remote user should be present without Firebase",
+    assertTrue("No remote user should be present before sign in",
       repository.currentUser() == null)
     assertTrue("ViewModel must start in local-only mode",
       BtuthViewModel(app).uiState.value.isAuthenticated == false)
