@@ -1,6 +1,6 @@
 # BTUTH Connect
 
-Android app, version 5.0.0, package `com.btuth.connect`. Built with Kotlin and Jetpack Compose.
+Android app, version 6.0.0, package `com.btuth.connect`. Built with Kotlin and Jetpack Compose.
 
 ## Accounts and online friend requests
 
@@ -32,8 +32,8 @@ The JSON file must contain:
 
 ```json
 {
-  "versionName": "5.0.0",
-  "versionCode": 500,
+  "versionName": "6.0.0",
+  "versionCode": 600,
   "downloadUrl": "https://example.com/btuth/app-release.apk",
   "sha256": "optional-64-character-sha256"
 }
