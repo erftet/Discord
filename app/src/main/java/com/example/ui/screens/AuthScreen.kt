@@ -32,10 +32,14 @@ fun AuthScreen(
     busy: Boolean,
     errorMessage: String?,
     isOnlineMode: Boolean,
+    canUseLocalMode: Boolean,
+    canUseOnlineMode: Boolean,
     isGoogleSignInEnabled: Boolean,
     onSignIn: (String, String) -> Unit,
     onCreateAccount: (String, String, String, String) -> Unit,
     onGoogleSignIn: () -> Unit,
+    onSelectLocalMode: () -> Unit,
+    onSelectOnlineMode: () -> Unit,
 ) {
     var isCreatingAccount by remember { mutableStateOf(false) }
     var displayName by remember { mutableStateOf("") }
@@ -171,6 +175,24 @@ fun AuthScreen(
                             enabled = !busy,
                         ) {
                             Text("المتابعة باستخدام Google")
+                        }
+                    }
+
+                    if (canUseLocalMode && isOnlineMode) {
+                        androidx.compose.material3.TextButton(
+                            onClick = onSelectLocalMode,
+                            enabled = !busy,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("استخدام حساب محلي على هذا الهاتف")
+                        }
+                    } else if (canUseOnlineMode && !isOnlineMode) {
+                        androidx.compose.material3.TextButton(
+                            onClick = onSelectOnlineMode,
+                            enabled = !busy,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("العودة إلى تسجيل الدخول عبر الإنترنت")
                         }
                     }
 

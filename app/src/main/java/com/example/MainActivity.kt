@@ -78,10 +78,14 @@ class MainActivity : ComponentActivity() {
                             busy = uiState.authBusy,
                             errorMessage = uiState.authError,
                             isOnlineMode = viewModel.isOnlineBackendConfigured,
+                            canUseLocalMode = viewModel.canUseLocalMode,
+                            canUseOnlineMode = viewModel.canUseOnlineMode,
                             isGoogleSignInEnabled = viewModel.isGoogleSignInConfigured,
                             onSignIn = viewModel::signIn,
                             onCreateAccount = viewModel::createAccount,
                             onGoogleSignIn = viewModel::signInWithGoogle,
+                            onSelectLocalMode = viewModel::selectLocalMode,
+                            onSelectOnlineMode = viewModel::selectOnlineMode,
                         )
                     } else {
                         BtuthConnectApp(

@@ -1,12 +1,12 @@
 # BTUTH Connect
 
-Android app, version 6.1.0, package `com.btuth.connect`. Built with Kotlin and Jetpack Compose.
+Android app, version 6.2.0, package `com.btuth.connect`. Built with Kotlin and Jetpack Compose.
 
 ## Accounts and online friend requests
 
 When Firebase is configured, email/password and Google sign-in use Firebase Authentication. User profiles, unique usernames, friend requests, accepted friends, and text messages use Cloud Firestore with realtime listeners. Requests are only reported as sent after Firestore confirms the write. Local-only accounts are not uploaded or discoverable by online accounts.
 
-Without Firebase configuration, the app clearly uses device-local accounts and cannot send real online friend requests. Passwords in this local mode are salted PBKDF2 hashes. `1.1.1.1` is Cloudflare's public DNS resolver, not an application backend or database.
+Without Firebase configuration, or when Firebase is configured but its Authentication backend is unavailable, the sign-in screen can switch explicitly to device-local accounts. Passwords in this local mode are salted PBKDF2 hashes. Local accounts cannot send real online friend requests or messages. `1.1.1.1` is Cloudflare's public DNS resolver, not an application backend or database.
 
 ### Configure the Firebase backend
 
@@ -32,8 +32,8 @@ The JSON file must contain:
 
 ```json
 {
-  "versionName": "6.1.0",
-  "versionCode": 610,
+  "versionName": "6.2.0",
+  "versionCode": 620,
   "downloadUrl": "https://example.com/btuth/app-release.apk",
   "sha256": "optional-64-character-sha256"
 }

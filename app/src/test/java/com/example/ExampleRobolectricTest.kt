@@ -58,4 +58,18 @@ class ExampleRobolectricTest {
       remoteAuthFailureMessage(error),
     )
   }
+
+  @Test
+  fun `local mode can be selected and online mode restored`() {
+    val app = ApplicationProvider.getApplicationContext<Application>()
+    val viewModel = BtuthViewModel(app)
+
+    viewModel.selectLocalMode()
+    assertTrue("Online mode should be disabled after selecting local mode",
+      !viewModel.isOnlineBackendConfigured)
+
+    viewModel.selectOnlineMode()
+    assertTrue("Online mode should be restored when Firebase is configured",
+      viewModel.isOnlineBackendConfigured == viewModel.canUseLocalMode)
+  }
 }

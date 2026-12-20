@@ -31,6 +31,7 @@ class BtuthViewModel(application: Application) : AndroidViewModel(application) {
     private val preferences = BtuthPreferences(application)
     private val localAccounts = LocalAccountStore(application)
     private val updateManager = AppUpdateManager(application)
+    private var useLocalMode = !repository.isConfigured
     private var pendingUpdate: AppUpdate? = null
     private var friendsListener: ListenerRegistration? = null
     private var requestsListener: ListenerRegistration? = null
@@ -44,13 +45,16 @@ class BtuthViewModel(application: Application) : AndroidViewModel(application) {
         ),
     )
     val uiState: StateFlow<BtuthUiState> = _uiState.asStateFlow()
-    val isOnlineBackendConfigured: Boolean get() = repository.isConfigured
+    val isOnlineBackendConfigured: Boolean get() = repository.isConfigured && !useLocalMode
+    val canUseLocalMode: Boolean get() = repository.isConfigured
+    val canUseOnlineMode: Boolean get() = repository.isConfigured && useLocalMode
     val isGoogleSignInConfigured: Boolean get() =
-        repository.isConfigured && com.example.BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank()
+        isOnlineBackendConfigured && com.example.BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank()
 
     init {
-        if (repository.isConfigured) {
-            if (repository.currentUser() != null) {
+        val localAccount = localAccounts.currentAccount()
+        when {
+            repository.currentUser() != null -> {
                 viewModelScope.launch {
                     try {
                         val account = repository.currentAccount()
@@ -61,8 +65,10 @@ class BtuthViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
             }
-        } else {
-            localAccounts.currentAccount()?.let { setLocalAccount(it, showLocalModeNotice = false) }
+            localAccount != null -> {
+                useLocalMode = true
+                setLocalAccount(localAccount, showLocalModeNotice = false)
+            }
         }
         if (com.example.BuildConfig.BTUTH_UPDATE_JSON_URL.isNotBlank()) {
             checkForUpdateOnStart()
@@ -87,7 +93,7 @@ class BtuthViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun signIn(email: String, password: String) {
-        if (repository.isConfigured) {
+        if (isOnlineBackendConfigured) {
             runRemoteAuth { repository.signIn(email, password) }
         } else {
             runLocalAuth { localAccounts.signIn(email, password) }
@@ -95,17 +101,30 @@ class BtuthViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun createAccount(email: String, password: String, displayName: String, username: String) {
-        if (repository.isConfigured) {
+        if (isOnlineBackendConfigured) {
             runRemoteAuth { repository.createAccount(email, password, displayName, username) }
         } else {
             runLocalAuth { localAccounts.createAccount(email, password, displayName, username) }
         }
     }
 
+    fun selectLocalMode() {
+        useLocalMode = true
+        _uiState.update { it.copy(authError = null) }
+        localAccounts.currentAccount()?.let {
+            setLocalAccount(it, showLocalModeNotice = false)
+        }
+    }
+
+    fun selectOnlineMode() {
+        useLocalMode = false
+        _uiState.update { it.copy(authError = null) }
+    }
+
     fun signInWithGoogle() {
-        if (!repository.isConfigured) {
+        if (!isOnlineBackendConfigured) {
             _uiState.update {
-                it.copy(authError = "تسجيل Google يحتاج إلى إعداد Firebase لهذا التطبيق.")
+                it.copy(authError = "اختر تسجيل الدخول عبر الإنترنت لتسجيل Google.")
             }
             return
         }
@@ -114,11 +133,10 @@ class BtuthViewModel(application: Application) : AndroidViewModel(application) {
 
     fun signOut() {
         try {
-            if (repository.isConfigured) {
+            if (isOnlineBackendConfigured) {
                 repository.signOut()
-            } else {
-                localAccounts.signOut()
             }
+            localAccounts.signOut()
             clearDataListeners()
             _uiState.update {
                 it.copy(
