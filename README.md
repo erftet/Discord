@@ -1,6 +1,6 @@
 # BTUTH Connect
 
-Android app, version 6.0.0, package `com.btuth.connect`. Built with Kotlin and Jetpack Compose.
+Android app, version 6.1.0, package `com.btuth.connect`. Built with Kotlin and Jetpack Compose.
 
 ## Accounts and online friend requests
 
@@ -18,7 +18,7 @@ Without Firebase configuration, the app clearly uses device-local accounts and c
 
 Authentication and Firestore are available on Firebase's no-cost plan within its current quotas. No public DNS address is needed in the app. Do not enable paid services unless you separately choose to.
 
-The repository does not include a Firebase project configuration. Until one is supplied and the Firestore rules are deployed, this APK remains in local-only mode and real cross-device friend requests are unavailable.
+The Firebase Android configuration is intentionally excluded from Git. CI builds require the `GOOGLE_SERVICES_JSON_BASE64` secret; local builds can use `app/google-services.json`. The Firebase project must have Authentication and Firestore enabled, and its Firestore rules deployed. The app translates Firebase's `CONFIGURATION_NOT_FOUND` response into a setup message; that backend response must be corrected in the Firebase project before online sign-in can succeed.
 
 ## Internal app updates
 
@@ -32,8 +32,8 @@ The JSON file must contain:
 
 ```json
 {
-  "versionName": "6.0.0",
-  "versionCode": 600,
+  "versionName": "6.1.0",
+  "versionCode": 610,
   "downloadUrl": "https://example.com/btuth/app-release.apk",
   "sha256": "optional-64-character-sha256"
 }

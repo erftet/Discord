@@ -4,7 +4,10 @@ import android.app.Application
 import android.content.Context
 import com.example.data.BtuthRepository
 import com.example.ui.BtuthViewModel
+import com.example.ui.remoteAuthFailureMessage
 import androidx.test.core.app.ApplicationProvider
+import com.google.firebase.auth.FirebaseAuthException
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -41,5 +44,18 @@ class ExampleRobolectricTest {
     val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
 
     assertNotNull("Main activity should render its startup screen", activity.window.decorView)
+  }
+
+  @Test
+  fun `configuration not found auth error explains Firebase setup`() {
+    val error = FirebaseAuthException(
+      "ERROR_CONFIGURATION_NOT_FOUND",
+      "[ CONFIGURATION_NOT_FOUND ]",
+    )
+
+    assertEquals(
+      "إعداد Firebase Authentication غير موجود لهذا المشروع. تأكد أن التطبيق مرتبط بمشروع Firebase الصحيح وأن Email/Password مفعّل في Authentication.",
+      remoteAuthFailureMessage(error),
+    )
   }
 }

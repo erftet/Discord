@@ -15,6 +15,7 @@ import com.example.model.BtuthUiState
 import com.example.model.ChatThread
 import com.example.model.FriendRequest
 import com.example.model.MainTab
+import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.firestore.ListenerRegistration
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -173,7 +174,7 @@ class BtuthViewModel(application: Application) : AndroidViewModel(application) {
                 throw error
             } catch (error: Exception) {
                 _uiState.update {
-                    it.copy(authError = error.localizedMessage ?: "تعذر الاتصال بالخادم.")
+                    it.copy(authError = remoteAuthFailureMessage(error))
                 }
             } finally {
                 _uiState.update { it.copy(authBusy = false) }
@@ -521,5 +522,17 @@ class BtuthViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update {
             it.copy(snackbarMessage = "هذه الميزة تحتاج خادماً ومزامنة عبر الإنترنت، وهي غير متاحة للحساب المحلي.")
         }
+    }
+}
+
+internal fun remoteAuthFailureMessage(error: Exception): String {
+    val firebaseError = error as? FirebaseAuthException
+    val configurationMissing =
+        firebaseError?.errorCode.orEmpty().contains("CONFIGURATION_NOT_FOUND", ignoreCase = true) ||
+            firebaseError?.message.orEmpty().contains("CONFIGURATION_NOT_FOUND", ignoreCase = true)
+    return if (configurationMissing) {
+        "إعداد Firebase Authentication غير موجود لهذا المشروع. تأكد أن التطبيق مرتبط بمشروع Firebase الصحيح وأن Email/Password مفعّل في Authentication."
+    } else {
+        error.localizedMessage ?: "تعذر الاتصال بالخادم."
     }
 }

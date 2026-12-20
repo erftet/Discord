@@ -15,8 +15,8 @@ android {
     applicationId = "com.btuth.connect"
     minSdk = 24
     targetSdk = 36
-    versionCode = 600
-    versionName = "6.0.0"
+    versionCode = 610
+    versionName = "6.1.0"
     val googleWebClientId = providers.gradleProperty("GOOGLE_WEB_CLIENT_ID").orElse("").get()
     val updateJsonUrl = providers.gradleProperty("BTUTH_UPDATE_JSON_URL").orElse("").get()
     require(googleWebClientId.isBlank() || googleWebClientId.matches(Regex("[A-Za-z0-9._-]+"))) {
